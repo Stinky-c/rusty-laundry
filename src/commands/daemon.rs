@@ -6,28 +6,15 @@ use tokio_postgres::NoTls;
 use tracing::{debug, error, info, instrument, span, trace, warn, Level};
 // Tokio spawn infinite loop and measure time till absolute minute and sleep until then
 
-mod embedded {
-    use refinery::embed_migrations;
-    embed_migrations!("./migrations");
-}
-
 #[instrument(name = "daemon", skip_all)]
-pub async fn run(conn_uri: &str) -> Result {
-    // let (tx1, mut rx1) = tokio::sync::broadcast::channel::<()>(16);
+pub async fn run(connection_url: &str) -> Result {
     let (tx1, mut rx1) = oneshot::channel();
-    // let rx2 = tx1.subscribe();
 
     info!("Connecting");
-    let (mut client, conn) = tokio_postgres::connect(conn_uri, NoTls).await?;
+    let mut client = crate::db::connect(connection_url).await?;
 
-    tokio::spawn(async move {
-        // Spawn a thread to handle postgres connection
-        if let Err(e) = conn.await {
-            error!("Database error: {}", e);
-        }
-    });
-
-    apply_migrations(&mut client).await?;
+    // Apply migrations
+    crate::commands::migrate::apply_migrations(&mut client).await?;
 
     // log: starting
     let x = tokio::spawn(async move {
@@ -35,11 +22,13 @@ pub async fn run(conn_uri: &str) -> Result {
         let _enter = span.enter();
         let result = loop {
             let dur = duration_until_zero();
-            debug!("waiting: {:?}", dur);
+            debug!("Waiting: {:?}", dur);
             sleep(dur).await;
+
             info!("iter");
-            if let Ok(()) = rx1.try_recv() { // Break sleep up into smaller parts to read this more often?
-                info!("received interrupt");
+            if let Ok(()) = rx1.try_recv() {
+                // Break sleep up into smaller parts to read this more often?
+                info!("Received interrupt");
                 break;
             }
             // wait until the minute while polling a cancel event
@@ -48,7 +37,8 @@ pub async fn run(conn_uri: &str) -> Result {
             // insert into database
             // break if needed
 
-            sleep(Duration::from_secs(5)).await;
+            // random sleep
+            sleep(Duration::from_secs(rand::random_range(1..60))).await;
         };
 
         info!("Cleaning up");
@@ -64,13 +54,6 @@ pub async fn run(conn_uri: &str) -> Result {
         _ = tokio::signal::ctrl_c() => {warn!("Force stopping")}
         _ = x => {info!("Exiting gracefully")}
     }
-
-    Ok(())
-}
-
-#[instrument(skip_all)]
-async fn apply_migrations(connection: &mut tokio_postgres::Client) -> Result {
-    embedded::migrations::runner().run_async(connection).await?;
 
     Ok(())
 }

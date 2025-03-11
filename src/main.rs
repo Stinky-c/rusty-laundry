@@ -1,5 +1,6 @@
 mod commands;
 mod error;
+mod db;
 
 use clap::{Parser, Subcommand};
 use clap_verbosity_flag::{InfoLevel, Verbosity};
@@ -17,16 +18,18 @@ pub struct Cli {
     #[command(flatten)]
     verbosity: Verbosity<InfoLevel>,
 
-    #[arg(long, short, env)]
-    /// Postgres connection URI
+    #[arg(long = "url", short = 'c' , env)]
+    /// Postgres connection URL
     // `postgresql://[user[:password]@][netloc][:port][/dbname][?param1=value1&...]`
-    connection_uri: String,
+    connection_url: String,
 }
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Starts the process as a foreground process, runs migrations if needed
     Daemon,
+    /// Runs migrations only and shutsdown
+    Migrate,
     /// Echos out the current config
     Echo,
 }
@@ -44,10 +47,14 @@ async fn main() -> Result<(), error::Error> {
     match args.command {
         Command::Daemon => {
             info!("Starting Daemon");
-            commands::daemon::run(args.connection_uri.as_str()).await
+            commands::daemon::run(args.connection_url.as_str()).await
+        }
+        Command::Migrate => {
+            info!("Starting Migrate");
+            commands::migrate::run(args.connection_url.as_str()).await
         }
         Command::Echo => {
-            println!("{:?}", args.connection_uri);
+            println!("{}", args.connection_url);
             Ok(())
         }
     }

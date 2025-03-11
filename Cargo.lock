@@ -560,6 +560,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "clap-verbosity-flag",
+ "rand",
  "refinery",
  "thiserror 2.0.12",
  "time",
