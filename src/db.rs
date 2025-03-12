@@ -1,24 +1,60 @@
 use crate::error::Result;
-use std::error::Error;
-use tokio_postgres::tls::NoTlsStream;
-use tokio_postgres::{Client, Connection, NoTls, Socket};
-use tracing::{error, info, instrument, span, Level};
+use tokio::sync::oneshot;
+use tokio::sync::oneshot::Sender;
+use tokio::task::JoinHandle;
+use tokio_postgres::{Client, NoTls};
+use tracing::{error, info, instrument, span, trace, Instrument, Level};
 
-/// Handles connection and spawning a thread to run the connection
+/// Handles connection and spawning a thread to run the connection,
 #[instrument(name = "database", skip_all)]
-pub async fn connect(connection_url: &str) -> Result<Client> {
+pub async fn connect(connection_url: &str) -> Result<(Client, Helper)> {
     let (client, conn) = tokio_postgres::connect(connection_url, NoTls).await?;
 
-    tokio::spawn(async move {
-        let span = span!(Level::INFO, "connect");
-        let _enter = span.enter();
-        // Spawn a thread to handle postgres connection
-        if let Err(e) = conn.await {
-            error!("Database error: {}", e);
-        }
-        error!("Database connection closed");
-        // Close on  error
-    });
+    let (tx, rx) = oneshot::channel::<()>();
 
-    Ok(client)
+    // Spawn a thread to handle postgres connection
+    let task = tokio::spawn(
+        async move {
+            info!("Connecting");
+
+            tokio::select! {
+                // Run connection until error is received
+                e = conn => {
+                    if let Err(err) = e {
+                        error!("Database error: {}", err);
+                    }
+                }
+                // Close if message is received
+                _ = rx => {
+                    info!("Connection interrupt received, Closing database connection");
+                }
+            }
+            info!("Database connection closed");
+        }
+        .instrument(span!(Level::INFO, "connection")),
+    );
+
+    Ok((
+        client,
+        Helper {
+            sender: tx,
+            handle: task,
+        },
+    ))
+}
+
+pub struct Helper {
+    sender: Sender<()>,
+    handle: JoinHandle<()>,
+}
+
+impl Helper {
+    #[instrument(skip_all)]
+    pub async fn shutdown(self) -> Result<()> {
+        self.sender.send(()).unwrap();
+        trace!("Shutdown message sent");
+        self.handle.await?;
+        trace!("Database thread stopped");
+        Ok(())
+    }
 }

@@ -1,13 +1,9 @@
 mod commands;
-mod error;
 mod db;
+mod error;
 
 use clap::{Parser, Subcommand};
 use clap_verbosity_flag::{InfoLevel, Verbosity};
-use tracing::instrument::WithSubscriber;
-use tracing::{debug, error, info, trace, warn, Level};
-use tracing_subscriber::fmt::format::FmtSpan;
-
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -18,7 +14,7 @@ pub struct Cli {
     #[command(flatten)]
     verbosity: Verbosity<InfoLevel>,
 
-    #[arg(long = "url", short = 'c' , env)]
+    #[arg(long = "url", short = 'c', env)]
     /// Postgres connection URL
     // `postgresql://[user[:password]@][netloc][:port][/dbname][?param1=value1&...]`
     connection_url: String,
@@ -30,8 +26,9 @@ pub enum Command {
     Daemon,
     /// Runs migrations only and shutsdown
     Migrate,
-    /// Echos out the current config
-    Echo,
+    #[cfg(debug_assertions)]
+    /// Runs debug functions, debug only
+    Debug,
 }
 
 #[tokio::main]
@@ -39,23 +36,19 @@ async fn main() -> Result<(), error::Error> {
     let args = Cli::parse();
     tracing_subscriber::fmt()
         .with_timer(tracing_subscriber::fmt::time::time())
-        .with_target(false)
+        // .with_span_events(FmtSpan::FULL)
         .with_max_level(args.verbosity)
+        .with_target(cfg!(debug_assertions))
+        .with_line_number(cfg!(debug_assertions))
         .init();
-    trace!("{:?}", args);
+
+    // Console subscriber is cool
+    // console_subscriber::init();
 
     match args.command {
-        Command::Daemon => {
-            info!("Starting Daemon");
-            commands::daemon::run(args.connection_url.as_str()).await
-        }
-        Command::Migrate => {
-            info!("Starting Migrate");
-            commands::migrate::run(args.connection_url.as_str()).await
-        }
-        Command::Echo => {
-            println!("{}", args.connection_url);
-            Ok(())
-        }
+        Command::Daemon => commands::daemon::run(args.connection_url.as_str()).await,
+        Command::Migrate => commands::migrate::run(args.connection_url.as_str()).await,
+        #[cfg(debug_assertions)]
+        Command::Debug => commands::debug::run(args.connection_url.as_str()).await,
     }
 }
