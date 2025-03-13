@@ -1,6 +1,7 @@
 mod commands;
 mod db;
 mod error;
+mod http;
 
 use clap::{Parser, Subcommand};
 use clap_verbosity_flag::{InfoLevel, Verbosity};
@@ -13,11 +14,22 @@ pub struct Cli {
 
     #[command(flatten)]
     verbosity: Verbosity<InfoLevel>,
+    #[arg(long)]
+    /// Enables json logging
+    json: bool,
 
     #[arg(long = "url", short = 'c', env)]
     /// Postgres connection URL
     // `postgresql://[user[:password]@][netloc][:port][/dbname][?param1=value1&...]`
-    connection_url: String,
+    pub connection_url: String,
+
+    #[arg(long = "loc", short = 'l', env = "CSC_LOCATION_ID")]
+    /// CSC location id
+    pub location_id: String,
+
+    #[arg(long = "room", short = 'r', env = "CSC_ROOM_ID")]
+    /// CSC room id
+    pub room_id: String,
 }
 
 #[derive(Debug, Subcommand)]
@@ -34,21 +46,25 @@ pub enum Command {
 #[tokio::main]
 async fn main() -> Result<(), error::Error> {
     let args = Cli::parse();
-    tracing_subscriber::fmt()
+
+    let fmt = tracing_subscriber::fmt()
         .with_timer(tracing_subscriber::fmt::time::time())
-        // .with_span_events(FmtSpan::FULL)
         .with_max_level(args.verbosity)
         .with_target(cfg!(debug_assertions))
-        .with_line_number(cfg!(debug_assertions))
-        .init();
+        .with_line_number(cfg!(debug_assertions));
+
+    match args.json {
+        true => fmt.json().init(),
+        false => fmt.compact().init(),
+    }
 
     // Console subscriber is cool
     // console_subscriber::init();
 
     match args.command {
-        Command::Daemon => commands::daemon::run(args.connection_url.as_str()).await,
-        Command::Migrate => commands::migrate::run(args.connection_url.as_str()).await,
+        Command::Daemon => commands::daemon::run(args).await,
+        Command::Migrate => commands::migrate::run(args).await,
         #[cfg(debug_assertions)]
-        Command::Debug => commands::debug::run(args.connection_url.as_str()).await,
+        Command::Debug => commands::debug::run(args).await,
     }
 }

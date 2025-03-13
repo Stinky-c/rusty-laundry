@@ -14,4 +14,7 @@ pub enum Error {
 
     #[error("Task Join error")]
     Join(#[from] tokio::task::JoinError),
+
+    #[error(transparent)]
+    Http(#[from] reqwest::Error),
 }

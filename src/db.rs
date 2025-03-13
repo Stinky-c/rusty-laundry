@@ -58,3 +58,15 @@ impl Helper {
         Ok(())
     }
 }
+
+mod embedded {
+    use refinery::embed_migrations;
+    embed_migrations!("./migrations");
+}
+#[instrument(skip_all, name = "migrations")]
+pub(crate) async fn apply_migrations(connection: &mut Client) -> Result {
+    info!("Applying migrations");
+    embedded::migrations::runner().run_async(connection).await?;
+    info!("Migrations completed");
+    Ok(())
+}

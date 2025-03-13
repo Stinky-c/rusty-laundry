@@ -2,24 +2,23 @@ use crate::error::Result;
 use tokio::sync::oneshot;
 use tokio::time::{sleep, Duration};
 
-use tracing::{error, info, span, Instrument, Level};
+use tracing::{debug, error, info, instrument, span, trace, Instrument, Level};
 
-// const MINUTES_PER_DAY: i32 = 1440;
-
-// Tokio spawn infinite loop and measure time till absolute minute and sleep until then
-
-pub async fn run(connection_url: &str) -> Result {
-    let _span = span!(Level::INFO, "daemon").entered();
+#[instrument(skip_all, name = "daemon")]
+pub async fn run(args: crate::Cli) -> Result {
+    // let _span = span!(Level::INFO, "daemon").entered();
     info!("Starting!");
     let (tx1, mut rx1) = oneshot::channel();
 
     info!("Connecting to database");
-    let (mut client, close) = crate::db::connect(connection_url).await?;
+    let (mut db, close) = crate::db::connect(args.connection_url.as_str()).await?;
+
+    trace!("Building http client");
+    let http = crate::http::new();
 
     // Apply migrations
-    crate::commands::migrate::apply_migrations(&mut client).await?;
+    crate::db::apply_migrations(&mut db).await?;
 
-    // Create span for task, but don't enter it
     let x = tokio::spawn(
         async move {
             // Setup stuff
@@ -33,16 +32,15 @@ pub async fn run(connection_url: &str) -> Result {
 
                 // Delay until new minute
                 let dur = duration_until_zero();
-                info!("Waiting {:?}", dur);
+                debug!("Waiting {:?}", dur);
                 sleep(dur).await;
 
                 // Do stuff
-                info!("iter");
-                let rows = client.query("\\dx", &[]).await;
-                if let Err(err) = rows {
-                    error!(?err);
-                    continue;
-                }
+                trace!("iter");
+
+                info!("http");
+
+                info!("db");
 
                 // wait until the minute while polling a cancel event
                 // Grab data
@@ -58,7 +56,6 @@ pub async fn run(connection_url: &str) -> Result {
             // Cleanup stuff
             info!("Cleaning up");
         }
-        // hack? span inside task was dropped, force the task to use loop_span
         .instrument(span!(Level::INFO, "loop")),
     );
 
