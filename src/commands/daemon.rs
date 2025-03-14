@@ -13,15 +13,20 @@ pub async fn run(args: crate::Cli) -> Result {
     info!("Connecting to database");
     let (mut db, close) = crate::db::connect(args.connection_url.as_str()).await?;
 
-    trace!("Building http client");
-    let http = crate::http::new();
-
     // Apply migrations
     crate::db::apply_migrations(&mut db).await?;
 
     let x = tokio::spawn(
         async move {
             // Setup stuff
+            trace!("Building http client");
+            let mut http = crate::http::new();
+
+            // Loop counter - overflow who?
+            // max: 18,446,744,073,709,551,615
+            let mut n_loop: u64 = 0;
+
+            info!("Entering loop");
             loop {
                 // Check for interrupt
                 if let Ok(()) = rx1.try_recv() {
@@ -36,21 +41,26 @@ pub async fn run(args: crate::Cli) -> Result {
                 sleep(dur).await;
 
                 // Do stuff
-                trace!("iter");
 
-                info!("http");
+                let url = crate::http::url(args.location_id.as_str(), args.room_id.as_str());
 
-                info!("db");
+                trace!("Logic enter");
+                let v = crate::commands::logic::run_logic(
+                    &mut db,
+                    args.table.as_str(),
+                    &mut http,
+                    url,
+                    &n_loop,
+                )
+                .await;
 
-                // wait until the minute while polling a cancel event
-                // Grab data
-                // parse data
-                // insert into database
-                // break if needed
+                match v {
+                    Ok(_) => {}
+                    Err(e) => error!("{}", e),
+                }
 
-                // random sleep for testing
-                #[cfg(debug_assertions)]
-                sleep(Duration::from_secs(rand::random_range(1..60))).await;
+                // Increment loop
+                n_loop += 1;
             }
 
             // Cleanup stuff

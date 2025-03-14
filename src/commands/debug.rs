@@ -1,9 +1,11 @@
-use crate::error::Result;
-use std::fmt::Debug;
-use tracing::{info, instrument, trace};
+use crate::db::Machine;
+use crate::error::{Error, Result};
+use reqwest::StatusCode;
+use tracing::{error, info, instrument, trace};
 
 #[instrument(skip_all, name = "debug")]
 pub async fn run(args: crate::Cli) -> Result {
+    info!("Starting!");
     let (mut _client, close) = crate::db::connect(args.connection_url.as_str()).await?;
 
     trace!("Building http client");
@@ -13,7 +15,14 @@ pub async fn run(args: crate::Cli) -> Result {
     info!("{}", url);
 
     let res = http.get(url).send().await?;
-    // info!("body: {}", res.text().await?);
+    if res.status() != StatusCode::OK {
+        let e = Error::EndPoint(res.text().await?);
+        error!("{}", e);
+        return Err(e);
+    } else {
+        // info!("{}", res.text().await?);
+        info!("{:?}", res.json::<Vec<Machine>>().await?);
+    }
 
     close.shutdown().await?;
     Ok(())

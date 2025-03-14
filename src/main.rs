@@ -5,6 +5,7 @@ mod http;
 
 use clap::{Parser, Subcommand};
 use clap_verbosity_flag::{InfoLevel, Verbosity};
+use tracing::{error, info};
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -14,6 +15,7 @@ pub struct Cli {
 
     #[command(flatten)]
     verbosity: Verbosity<InfoLevel>,
+
     #[arg(long)]
     /// Enables json logging
     json: bool,
@@ -30,6 +32,9 @@ pub struct Cli {
     #[arg(long = "room", short = 'r', env = "CSC_ROOM_ID")]
     /// CSC room id
     pub room_id: String,
+
+    #[arg(long, short = 't', env = "DB_TABLE",default_value = "reshall")]
+    pub table: String,
 }
 
 #[derive(Debug, Subcommand)]
@@ -41,10 +46,12 @@ pub enum Command {
     #[cfg(debug_assertions)]
     /// Runs debug functions, debug only
     Debug,
+    /// Runs the logic behind daemon once
+    Logic,
 }
 
 #[tokio::main]
-async fn main() -> Result<(), error::Error> {
+async fn main() {
     let args = Cli::parse();
 
     let fmt = tracing_subscriber::fmt()
@@ -61,10 +68,22 @@ async fn main() -> Result<(), error::Error> {
     // Console subscriber is cool
     // console_subscriber::init();
 
-    match args.command {
+    let result = match args.command {
         Command::Daemon => commands::daemon::run(args).await,
         Command::Migrate => commands::migrate::run(args).await,
+        Command::Logic => commands::logic::run(args).await,
         #[cfg(debug_assertions)]
+        // Command::Debug => commands::json::run(args).await,
         Command::Debug => commands::debug::run(args).await,
+    };
+
+    match result {
+        Ok(_) => {
+            info!("Exiting gracefully!")
+        }
+        Err(e) => {
+            error!("Exiting with failure");
+            error!("{}", e);
+        }
     }
 }

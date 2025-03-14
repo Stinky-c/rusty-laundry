@@ -731,9 +731,10 @@ version = "0.0.0"
 dependencies = [
  "clap",
  "clap-verbosity-flag",
- "rand 0.9.0",
  "refinery",
  "reqwest",
+ "serde",
+ "serde_json",
  "thiserror 2.0.12",
  "time",
  "tokio",

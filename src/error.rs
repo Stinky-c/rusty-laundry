@@ -17,4 +17,20 @@ pub enum Error {
 
     #[error(transparent)]
     Http(#[from] reqwest::Error),
+
+    #[error("CSC error: {0}")]
+    EndPoint(String),
+}
+
+#[derive(Error, Debug)]
+pub enum LogicError {
+    // reqwest makes errors so weird
+    #[error(transparent)]
+    Http(#[from] reqwest::Error),
+
+    #[error("CSC error: {0}")]
+    EndPoint(String),
+
+    #[error("Serde error: {class:?} at {line}:{column}", class = .0.classify(), line = .0.line(), column = .0.column())]
+    Serde(serde_json::Error),
 }
