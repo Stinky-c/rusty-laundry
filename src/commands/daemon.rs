@@ -45,14 +45,7 @@ pub async fn run(args: crate::Cli) -> Result {
                 let url = crate::http::url(args.location_id.as_str(), args.room_id.as_str());
 
                 trace!("Logic enter");
-                let v = crate::commands::logic::run_logic(
-                    &mut db,
-                    args.table.as_str(),
-                    &mut http,
-                    url,
-                    &n_loop,
-                )
-                .await;
+                let v = crate::commands::logic::run_logic(&mut db, &mut http, url, &n_loop).await;
 
                 match v {
                     Ok(_) => {}

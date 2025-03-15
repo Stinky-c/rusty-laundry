@@ -1,5 +1,5 @@
-use crate::db::Machine;
 use crate::error::Result;
+use crate::serde::Machine;
 use tracing::info;
 
 pub async fn run(_args: crate::Cli) -> Result {

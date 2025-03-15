@@ -1,0 +1,2 @@
+[tools]
+"cargo:sea-orm-cli" = { version = "1" }

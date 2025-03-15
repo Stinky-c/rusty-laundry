@@ -2,6 +2,9 @@ mod commands;
 mod db;
 mod error;
 mod http;
+mod orm;
+
+mod serde;
 
 use clap::{Parser, Subcommand};
 use clap_verbosity_flag::{InfoLevel, Verbosity};
@@ -32,22 +35,22 @@ pub struct Cli {
     #[arg(long = "room", short = 'r', env = "CSC_ROOM_ID")]
     /// CSC room id
     pub room_id: String,
-
-    #[arg(long, short = 't', env = "DB_TABLE",default_value = "reshall")]
-    pub table: String,
 }
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Starts the process as a foreground process, runs migrations if needed
     Daemon,
-    /// Runs migrations only and shutsdown
+    /// Runs migrations only and shutdown
     Migrate,
     #[cfg(debug_assertions)]
     /// Runs debug functions, debug only
     Debug,
     /// Runs the logic behind daemon once
     Logic,
+    #[cfg(debug_assertions)]
+    /// Parse json
+    Json,
 }
 
 #[tokio::main]
@@ -73,8 +76,9 @@ async fn main() {
         Command::Migrate => commands::migrate::run(args).await,
         Command::Logic => commands::logic::run(args).await,
         #[cfg(debug_assertions)]
-        // Command::Debug => commands::json::run(args).await,
         Command::Debug => commands::debug::run(args).await,
+        #[cfg(debug_assertions)]
+        Command::Json { .. } => commands::json::run(args).await,
     };
 
     match result {

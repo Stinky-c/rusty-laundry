@@ -1,13 +1,12 @@
-use crate::db::Machine;
 use crate::error::{LogicError, Result};
+use crate::serde::Machine;
 use reqwest::StatusCode;
 use tracing::{debug, error, info, instrument};
 
 /// Handles no error logic, only propagates errors up
 #[instrument(name = "logic", skip_all, fields(n=_n))]
 pub async fn run_logic(
-    db: &mut tokio_postgres::Client,
-    table: &str,
+    _db: &mut tokio_postgres::Client,
     http: &mut reqwest::Client,
     url: String,
     _n: &u64,
@@ -66,7 +65,7 @@ pub async fn run(args: crate::Cli) -> Result {
     let n: u64 = 0;
 
     info!("running");
-    let v = run_logic(&mut db, args.table.as_str(), &mut http, url, &n).await;
+    let v = run_logic(&mut db, &mut http, url, &n).await;
     match v {
         Ok(_) => {}
         Err(e) => {

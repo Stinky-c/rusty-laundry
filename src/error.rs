@@ -7,6 +7,9 @@ pub enum Error {
     Io(#[from] std::io::Error),
 
     #[error(transparent)]
+    SeaOrm(#[from] sea_orm::DbErr),
+
+    #[error(transparent)]
     Postgres(#[from] tokio_postgres::Error),
 
     #[error(transparent)]
