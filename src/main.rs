@@ -82,11 +82,11 @@ async fn main() {
 
     match result {
         Ok(_) => {
-            info!("Exiting gracefully!")
+            info!("Exited gracefully!")
         }
         Err(e) => {
-            error!("Exiting with failure");
             error!("{}", e);
+            error!("Exited with failure");
         }
     }
 }

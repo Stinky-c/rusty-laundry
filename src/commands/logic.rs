@@ -2,7 +2,7 @@ use crate::error::{LogicError, Result};
 use crate::serde::Machine;
 use entity::reshall;
 use reqwest::StatusCode;
-use sea_orm::{DatabaseConnection, DbErr, EntityTrait, InsertResult};
+use sea_orm::{DatabaseConnection, EntityTrait};
 use tokio::time::Instant;
 use tracing::{debug, error, info, instrument};
 
@@ -54,7 +54,7 @@ pub async fn run_logic(
     reshall::Entity::insert_many(machines)
         .exec(db)
         .await
-        .map_err(|e| LogicError::Db(e))?;
+        .map_err(LogicError::Db)?;
 
     info!(
         "Success! {start} @ {duration}µs",

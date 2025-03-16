@@ -20,9 +20,6 @@ pub enum Error {
 
     #[error(transparent)]
     Http(#[from] reqwest::Error),
-
-    #[error("CSC error: {0}")]
-    EndPoint(String),
 }
 
 #[derive(Error, Debug)]

@@ -1,7 +1,7 @@
-#![allow(dead_code)]
 use crate::error::{LogicError, Result};
 use entity::reshall;
-use sea_orm::ActiveValue::{NotSet, Set};
+use entity::sea_orm_active_enums::{self as E};
+use sea_orm::ActiveValue::Set;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -13,12 +13,11 @@ pub struct Machine {
     #[serde(rename = "type")]
     r#type: MachineType,
     room_id: String,
-    sticker_number: i16, // 0 - u16::MAX
+    sticker_number: i16,
     license_plate: String,
     nfc_id: Uuid,
     #[serde(rename = "qrCodeId")]
     qr_code_id: String,
-    controller_type: String, // ControllerType
     door_closed: bool,
     available: bool,
     mode: MachineMode,
@@ -91,12 +90,12 @@ impl Machine {
             door_closed: Set(self.door_closed),
             available: Set(self.available),
             not_available_reason: Set(self.not_available_reason.map(|reason| reason.into())),
-            mode: Set(self.mode.into()),
+            mode: Set(E::ModeType::from(self.mode)),
             time_remaining: Set(Some(self.time_remaining)),
             settings: Set(json),
         })
     }
-    pub fn from_model(model: reshall::Model) -> Self {
+    pub fn from_model(_model: reshall::Model) -> Self {
         todo!()
     }
 }
@@ -107,40 +106,40 @@ impl From<reshall::Model> for Machine {
     }
 }
 
-impl Into<entity::sea_orm_active_enums::ModeType> for MachineMode {
-    fn into(self) -> entity::sea_orm_active_enums::ModeType {
-        use entity::sea_orm_active_enums::ModeType as M;
-        match self {
-            MachineMode::Idle => M::Idle,
-            MachineMode::PressStart => M::PressStart,
-            MachineMode::Running => M::Running,
-            MachineMode::EndOfCycle => M::EndOfCycle,
-            MachineMode::Error => M::Error,
-            MachineMode::Unknown => M::Unknown,
+impl From<MachineMode> for entity::sea_orm_active_enums::ModeType {
+    fn from(value: MachineMode) -> Self {
+        use entity::sea_orm_active_enums::ModeType as E;
+        match value {
+            MachineMode::Idle => E::Idle,
+            MachineMode::PressStart => E::PressStart,
+            MachineMode::Running => E::Running,
+            MachineMode::EndOfCycle => E::EndOfCycle,
+            MachineMode::Error => E::Error,
+            MachineMode::Unknown => E::Unknown,
         }
     }
 }
 
-impl Into<entity::sea_orm_active_enums::MachineType> for MachineType {
-    fn into(self) -> entity::sea_orm_active_enums::MachineType {
-        use entity::sea_orm_active_enums::MachineType as M;
-        match self {
-            MachineType::Washer => M::Washer,
-            MachineType::Dryer => M::Dryer,
+impl From<MachineType> for entity::sea_orm_active_enums::MachineType {
+    fn from(value: MachineType) -> Self {
+        use entity::sea_orm_active_enums::MachineType as E;
+        match value {
+            MachineType::Washer => E::Washer,
+            MachineType::Dryer => E::Dryer,
         }
     }
 }
-impl Into<entity::sea_orm_active_enums::NotAvailableReasonType> for NotAvailableReason {
-    fn into(self) -> entity::sea_orm_active_enums::NotAvailableReasonType {
-        use entity::sea_orm_active_enums::NotAvailableReasonType as M;
-        match self {
-            NotAvailableReason::InUse => M::InUse,
-            NotAvailableReason::Temporary => M::Temporary,
-            NotAvailableReason::Offline => M::Offline,
-            NotAvailableReason::HasError => M::HasError,
-            NotAvailableReason::OutOfService => M::OutOfService,
-            NotAvailableReason::RoomOffline => M::RoomOffline,
-            NotAvailableReason::RoomNotLive => M::RoomNotLive,
+impl From<NotAvailableReason> for entity::sea_orm_active_enums::NotAvailableReasonType {
+    fn from(value: NotAvailableReason) -> Self {
+        use entity::sea_orm_active_enums::NotAvailableReasonType as E;
+        match value {
+            NotAvailableReason::InUse => E::InUse,
+            NotAvailableReason::Temporary => E::Temporary,
+            NotAvailableReason::Offline => E::Offline,
+            NotAvailableReason::HasError => E::HasError,
+            NotAvailableReason::OutOfService => E::OutOfService,
+            NotAvailableReason::RoomOffline => E::RoomOffline,
+            NotAvailableReason::RoomNotLive => E::RoomNotLive,
         }
     }
 }
