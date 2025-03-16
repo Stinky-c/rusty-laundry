@@ -1,2 +1,8 @@
 [tools]
 "cargo:sea-orm-cli" = { version = "1" }
+
+[tasks]
+entity = "sea-orm-cli generate entity -u $CONNECTION_URL -o entity/src/ -l --with-serde none --expanded-format --date-time-crate time"
+new = "sea-orm-cli migrate generate --local-time"
+
+refresh = "sea-orm-cli -u $CONNECTION_URL migrate refresh"

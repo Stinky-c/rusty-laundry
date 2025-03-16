@@ -14,7 +14,7 @@ impl EntityName for Entity {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, DeriveModel, DeriveActiveModel, Eq)]
+#[derive(Clone, Debug, PartialEq, DeriveModel,  DeriveActiveModel, Eq)]
 pub struct Model {
     pub id: i32,
     pub time: TimeDateTimeWithTimeZone,

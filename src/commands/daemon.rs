@@ -1,4 +1,5 @@
 use crate::error::Result;
+use std::sync::Arc;
 use tokio::sync::oneshot;
 use tokio::time::{sleep, Duration};
 
@@ -11,10 +12,18 @@ pub async fn run(args: crate::Cli) -> Result {
     let (tx1, mut rx1) = oneshot::channel();
 
     info!("Connecting to database");
-    let (mut db, close) = crate::db::connect(args.connection_url.as_str()).await?;
+    let db = Arc::new(
+        crate::orm::connect(
+            args.connection_url.as_str(),
+            args.verbosity.log_level_filter(),
+        )
+        .await?,
+    );
+    // Grab a pointer to move inside loop, crosses Send boundry
+    let conn = db.clone();
 
     // Apply migrations
-    crate::db::apply_migrations(&mut db).await?;
+    crate::orm::apply_migrations(&db).await?;
 
     let x = tokio::spawn(
         async move {
@@ -45,7 +54,7 @@ pub async fn run(args: crate::Cli) -> Result {
                 let url = crate::http::url(args.location_id.as_str(), args.room_id.as_str());
 
                 trace!("Logic enter");
-                let v = crate::commands::logic::run_logic(&mut db, &mut http, url, &n_loop).await;
+                let v = crate::commands::logic::run_logic(&conn, &mut http, url, &n_loop).await;
 
                 match v {
                     Ok(_) => {}
@@ -73,7 +82,8 @@ pub async fn run(args: crate::Cli) -> Result {
         _ = x => {info!("Exiting gracefully")}
     }
     // Clean everything else up
-    close.shutdown().await?;
+    // db.clone().close().await?;
+    db.clone().close_by_ref().await?;
 
     Ok(())
 }

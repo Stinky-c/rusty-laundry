@@ -1,16 +1,21 @@
 use crate::error::{LogicError, Result};
 use crate::serde::Machine;
+use entity::reshall;
 use reqwest::StatusCode;
+use sea_orm::{DatabaseConnection, DbErr, EntityTrait, InsertResult};
+use tokio::time::Instant;
 use tracing::{debug, error, info, instrument};
 
 /// Handles no error logic, only propagates errors up
 #[instrument(name = "logic", skip_all, fields(n=_n))]
 pub async fn run_logic(
-    _db: &mut tokio_postgres::Client,
+    db: &DatabaseConnection,
     http: &mut reqwest::Client,
     url: String,
     _n: &u64,
 ) -> Result<(), LogicError> {
+    let instant = Instant::now();
+    let start = time::OffsetDateTime::now_local().expect("What time is it?");
     // Http logic
     let http_result = http.get(url).send().await;
     // http response may have connection issues, don't stop panic because of that
@@ -34,16 +39,28 @@ pub async fn run_logic(
         Ok(v) => v,
         Err(e) => return Err(LogicError::Http(e)), // reqwest body errors
     };
-    let machines = match serde_json::from_slice::<Vec<Machine>>(&bytes) {
-        Ok(v) => v,
+    let time = time::OffsetDateTime::now_local().expect("What time is it?");
+
+    let machines: Vec<reshall::ActiveModel> = match serde_json::from_slice::<Vec<Machine>>(&bytes) {
+        Ok(v) => v
+            .iter()
+            .map(|item| -> Result<reshall::ActiveModel, LogicError> { item.to_active_model(&time) })
+            .filter_map(|r| r.map_err(|e| error!("{}", e)).ok())
+            .collect(),
         Err(e) => return Err(LogicError::Serde(e)),
     };
+    debug!("Machines remapped");
 
-    // translate to database somehow
+    reshall::Entity::insert_many(machines)
+        .exec(db)
+        .await
+        .map_err(|e| LogicError::Db(e))?;
 
-    // let res = db.query("", machines.as_slice()).await;
-
-    info!("{:?}", machines);
+    info!(
+        "Success! {start} @ {duration}µs",
+        start = start,
+        duration = instant.elapsed().as_micros(),
+    );
 
     Ok(())
 }
@@ -53,10 +70,14 @@ pub async fn run(args: crate::Cli) -> Result {
     info!("Running process once!");
 
     debug!("Connecting to database");
-    let (mut db, close) = crate::db::connect(args.connection_url.as_str()).await?;
+    let db = crate::orm::connect(
+        args.connection_url.as_str(),
+        args.verbosity.log_level_filter(),
+    )
+    .await?;
 
     // Apply migrations
-    crate::db::apply_migrations(&mut db).await?;
+    crate::orm::apply_migrations(&db).await?;
 
     debug!("Building http client");
     let mut http = crate::http::new();
@@ -65,7 +86,7 @@ pub async fn run(args: crate::Cli) -> Result {
     let n: u64 = 0;
 
     info!("running");
-    let v = run_logic(&mut db, &mut http, url, &n).await;
+    let v = run_logic(&db, &mut http, url, &n).await;
     match v {
         Ok(_) => {}
         Err(e) => {
@@ -74,7 +95,7 @@ pub async fn run(args: crate::Cli) -> Result {
     }
 
     info!("Shutting down");
-    close.shutdown().await?;
+    db.close().await?;
 
     Ok(())
 }

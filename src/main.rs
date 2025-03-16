@@ -1,5 +1,4 @@
 mod commands;
-mod db;
 mod error;
 mod http;
 mod orm;

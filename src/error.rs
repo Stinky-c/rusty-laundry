@@ -36,4 +36,7 @@ pub enum LogicError {
 
     #[error("Serde error: {class:?} at {line}:{column}", class = .0.classify(), line = .0.line(), column = .0.column())]
     Serde(serde_json::Error),
+
+    #[error(transparent)]
+    Db(sea_orm::DbErr),
 }
