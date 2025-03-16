@@ -24,9 +24,9 @@ pub async fn run(args: crate::Cli) -> Result {
 
     let res = http.get(url).send().await?;
     let models = if res.status() != StatusCode::OK {
-        let e = Error::EndPoint(res.text().await?);
+        let e = LogicError::EndPoint(res.text().await?);
         error!("{}", e);
-        return Err(e);
+        return Err(Error::Logic(e));
     } else {
         let machines = res.json::<Vec<Machine>>().await?;
         let time = time::OffsetDateTime::now_local().expect("What time is it?");

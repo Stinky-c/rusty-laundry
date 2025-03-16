@@ -9,17 +9,14 @@ pub enum Error {
     #[error(transparent)]
     SeaOrm(#[from] sea_orm::DbErr),
 
-    #[error(transparent)]
-    Postgres(#[from] tokio_postgres::Error),
-
-    #[error(transparent)]
-    Migration(#[from] refinery::Error),
-
     #[error("Task Join error")]
     Join(#[from] tokio::task::JoinError),
 
     #[error(transparent)]
     Http(#[from] reqwest::Error),
+
+    #[error(transparent)]
+    Logic(#[from] LogicError),
 }
 
 #[derive(Error, Debug)]
