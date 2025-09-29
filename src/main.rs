@@ -56,8 +56,12 @@ pub enum Command {
 async fn main() {
     let args = Cli::parse();
 
+    let time_fmt =
+        tracing_subscriber::fmt::time::LocalTime::new(time::macros::format_description!(
+            "[year]-[month]-[day]T[hour]:[minute]:[second][offset_hour]:[offset_minute]"
+        )); // Removes the second fraction
     let fmt = tracing_subscriber::fmt()
-        .with_timer(tracing_subscriber::fmt::time::time())
+        .with_timer(time_fmt)
         .with_max_level(args.verbosity)
         .with_target(cfg!(debug_assertions))
         .with_line_number(cfg!(debug_assertions));
@@ -67,7 +71,7 @@ async fn main() {
         false => fmt.compact().init(),
     }
 
-    // Console subscriber is cool
+    // Console subscriber is coolc
     // console_subscriber::init();
 
     let result = match args.command {
@@ -77,7 +81,7 @@ async fn main() {
         #[cfg(debug_assertions)]
         Command::Debug => commands::debug::run(args).await,
         #[cfg(debug_assertions)]
-        Command::Json { .. } => commands::json::run(args).await,
+        Command::Json => commands::json::run(args).await,
     };
 
     match result {

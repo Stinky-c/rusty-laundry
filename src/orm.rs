@@ -10,13 +10,13 @@ pub async fn connect(
     connection_url: &str,
     sqlx_level: log::LevelFilter,
 ) -> Result<DatabaseConnection> {
-    let options = ConnectOptions::new(connection_url)
+    let mut options = ConnectOptions::new(connection_url);
+    options
         .sqlx_logging(sqlx_level >= log::LevelFilter::Debug)
         .sqlx_logging_level(sqlx_level)
         .connect_timeout(Duration::from_secs(10))
-        .acquire_timeout(Duration::from_secs(10))
-        .to_owned(); // Method chaining returns a &self
-    info!("Connecting database");
+        .acquire_timeout(Duration::from_secs(10));
+    info!("Connecting to database");
     Ok(Database::connect(options).await?)
 }
 

@@ -11,7 +11,6 @@ pub async fn run(args: crate::Cli) -> Result {
     info!("Starting!");
     let (tx1, mut rx1) = oneshot::channel();
 
-    info!("Connecting to database");
     let db = Arc::new(
         crate::orm::connect(
             args.connection_url.as_str(),
